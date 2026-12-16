@@ -680,7 +680,8 @@
                     "type": "other"
                 }
             ],
-            "time": "2026-11-21T15:26:54+00:00"
+            "time": "2026-11-21T15:26:54+00:00",
+            "published-time": "2026-11-21T15:27:01+00:00"
         },
         {
             "name": "paragonie/constant_time_encoding",
@@ -3454,5 +3455,5 @@
     "platform-overrides": {
         "php": "8.2.30"
     },
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }
