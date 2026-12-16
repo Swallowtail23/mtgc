@@ -35,7 +35,14 @@ All notable changes to this project will be documented in this file.
   alerted on failure.
 
 ### Security
--
+- Dependency updates resolving all `composer audit` advisories:
+  phpmailer/phpmailer 7.1.1 -> 7.5.0 (header injection via unvalidated
+  Priority property and related fixes), spomky-labs/otphp 11.5.0 -> 11.6.0
+  (HOTP/TOTP uncaught TypeError and label validation advisories),
+  guzzlehttp/guzzle 7.15.5 -> 7.19.0 with psr7 2.13.8 and promises 2.6.2
+  (proxy credential disclosure, host-validation bypass, header misparsing).
+- Dev tooling: phpunit/phpunit 11.5.56 -> 11.5.58 and halaxa/json-machine
+  1.2.6 -> 1.2.7 (dependabot PRs #118/#119).
 
 ### Infrastructure
 - Watch item: date-based collector numbers (8-digit values such as "20240802" on
