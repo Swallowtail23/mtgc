@@ -2,13 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [v0.7.1-dev] - Unreleased
-
-### Added
--
-
-### Changed
--
+## [v0.7.1] - 16/12/2026
 
 ### Fixed
 - Fixed collection value history snapshots stopping after 18/11/2026. The nightly
