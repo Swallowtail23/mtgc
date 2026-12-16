@@ -1,8 +1,8 @@
 <?php
 
 /*
-Version:     1.0
-Date:        10/07/26
+Version:     1.1
+Date:        16/12/26
 Name:        ScryfallBulkCommand.php
 Purpose:     Coordinate Scryfall card, tag, and sync-state bulk commands.
 Notes:       -
@@ -221,6 +221,10 @@ class ScryfallBulkCommand
             if ($result === false) :
                 $tracker->markFailed($sourceType, $bulkInfo['bulkUrl' . ucfirst($importType)], $bulkInfo[$fileKey]);
                 $this->error("Scryfall Bulk API: scryfallImport from {$bulkInfo[$fileKey]} failed for type '$importType'");
+                $this->sendFailureEmail(
+                    $importType,
+                    "scryfallImport from {$bulkInfo[$fileKey]} failed for type '$importType'"
+                );
                 return 1;
             endif;
             $tracker->markCompleted($sourceType, $bulkInfo['bulkUrl' . ucfirst($importType)], $bulkInfo[$fileKey]);
@@ -259,6 +263,7 @@ class ScryfallBulkCommand
         if ($result === false) :
             $tracker->markFailed($sourceType, $url, $file);
             $this->error("Scryfall Bulk API: scryfallImport from $file failed for type '$type'");
+            $this->sendFailureEmail($type, "scryfallImport from $file failed for type '$type'");
             return 1;
         endif;
         $tracker->markCompleted($sourceType, $url, $file);
@@ -284,6 +289,23 @@ class ScryfallBulkCommand
             return;
         endif;
         $this->msg->logMessage('[NOTICE]', "Email disabled; $disabledMessage");
+    }
+
+    /**
+     * Notify the admin when a bulk import fails. Success paths already send
+     * mail; failure paths previously only logged, so a broken nightly run
+     * could silently starve the pipeline for weeks.
+     */
+    private function sendFailureEmail(string $type, string $detail): void
+    {
+        $subject = "MTG bulk update FAILED ($type)";
+        $body = "The Scryfall bulk import step failed.\n\n"
+            . "Host: " . gethostname() . "\n"
+            . "Time: " . date('Y-m-d H:i:s T') . "\n"
+            . "Type: $type\n\n"
+            . "Detail: $detail\n\n"
+            . 'Check /var/log/mtg/cron_data_nightly.log and /var/log/mtg/mtgapp.log for context.';
+        $this->sendEmail($subject, $body, "scryfall_bulk failure alert not sent for $type");
     }
 
     private function logElapsed(string $label, float $start): void

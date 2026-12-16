@@ -1,8 +1,8 @@
 <?php
 
 /*
-Version:     1.1
-Date:        26/08/26
+Version:     1.2
+Date:        16/12/26
 Name:        ScryfallCardRecordMapper.php
 Purpose:     Normalises a Scryfall card record into cards_scry import fields.
 Notes:       -
@@ -15,6 +15,13 @@ namespace MTG\Bulk;
 
 class ScryfallCardRecordMapper
 {
+    /**
+     * Signed mediumint maximum. The cards_scry.number column is mediumint;
+     * collector numbers outside this range are clamped to avoid import
+     * failures under strict SQL mode.
+     */
+    private const MAX_MEDIUMINT = 8388607;
+
     /**
      * @param array<string, mixed> $value
      * @return array<string, mixed>
@@ -478,7 +485,16 @@ class ScryfallCardRecordMapper
             $collectorNumber = str_replace('p', '', (string) $collectorNumber);
         endif;
 
-        $fields['number_int'] = (int) $collectorNumber;
+        // Scryfall can emit date-based collector numbers (e.g. "20240802")
+        // that overflow the mediumint cards_scry.number column. Under strict
+        // SQL mode the overflow throws and aborts the whole bulk import, so
+        // clamp to the signed mediumint range; the verbatim value is preserved
+        // in number_import.
+        $numberInt = (int) $collectorNumber;
+        if ($numberInt > self::MAX_MEDIUMINT) :
+            $numberInt = self::MAX_MEDIUMINT;
+        endif;
+        $fields['number_int'] = $numberInt;
     }
 
     /**

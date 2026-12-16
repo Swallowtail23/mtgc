@@ -1,6 +1,7 @@
 # Cron.d-ready version (includes user column: root)
 
 SHELL=/bin/bash
+MAILTO=simon@simonandkate.net
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 SCRIPT_ROOT=/opt/mtg/scripts
 MTG_APP_ROOT=/var/www/mtgnew

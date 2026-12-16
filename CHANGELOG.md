@@ -11,13 +11,42 @@ All notable changes to this project will be documented in this file.
 -
 
 ### Fixed
--
+- Fixed collection value history snapshots stopping after 18/11/2026. The nightly
+  Scryfall bulk import aborted on a date-based collector number ("20240802") that
+  overflowed the mediumint `cards_scry.number` column, the quarantine side effect
+  removed the bulk file, and the source tracker then fatally errored on the missing
+  file under `set -e`, so `collection_snapshots.php` never ran.
+- `ScryfallCardRecordMapper` now clamps out-of-range collector numbers to the signed
+  mediumint maximum instead of overflowing; the verbatim value is still preserved in
+  `number_import`.
+- `ScryfallBulkSourceTracker` no longer throws an uncaught exception when the local
+  bulk file is missing (e.g. quarantined); it logs a warning and skips the state write.
+- `setup/data_updates.sh` nightly/weekly runs now execute independent steps
+  (`collection_snapshots.php`, `cleanup_tokens.php`, `weekly_exports.php`) via
+  `run_step`, so one failing step can no longer starve the rest of the pipeline.
+- Bulk import failures now email the admin (`ScryfallBulkCommand` failure
+  emails), closing the gap where a broken nightly run failed silently for a
+  month because only success/skip paths sent mail and the CLI error handler is
+  not registered.
+- `setup/data_updates.sh` now has an exit trap that emits a loud ALERT summary
+  on non-zero exit or when `run_step` steps failed, and `/etc/cron.d/mtgc`
+  (plus `setup/cron_mtgc.crond`) sets `MAILTO` so cron mails that summary.
+  Previously all cron output was redirected to the log file, so cron never
+  alerted on failure.
 
 ### Security
 -
 
 ### Infrastructure
--
+- Watch item: date-based collector numbers (8-digit values such as "20240802" on
+  `unk`/`ounk` acorn cards, 674 rows as of 16/12/2026) are clamped to the signed
+  mediumint maximum in `cards_scry.number`, so they collide at 8388607 in that
+  column. Verified low impact: the main browse/sort queries and card navigation
+  (`CardNavigation`) already order by a `REGEXP_REPLACE`-derived numeric key from
+  `number_import`, so set browsing and prev/next navigation stay correct; only
+  deck/import print-picking (`ORDER BY release_date DESC, number ASC LIMIT 1`)
+  sees degenerate (but stable) order for these cards. Tracked with the migration
+  path (widen to `INT`) in `local/WORK_REMAINING.md`.
 
 ## [v0.7.0] - 17/09/2026
 

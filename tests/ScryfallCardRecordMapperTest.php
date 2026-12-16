@@ -107,6 +107,30 @@ class ScryfallCardRecordMapperTest extends TestCase
         $this->assertSame(113, $meld['number_int']);
     }
 
+    public function testCollectorNumberOverflowIsClampedToMediumintRange(): void
+    {
+        // Scryfall emitted date-based collector numbers (e.g. "20240802")
+        // that overflow the mediumint cards_scry.number column and aborted
+        // the nightly bulk import. The mapper must clamp, not overflow.
+        $dated = ScryfallCardRecordMapper::map([
+            'id' => 'dated',
+            'collector_number' => '20240802',
+        ]);
+        $boundary = ScryfallCardRecordMapper::map([
+            'id' => 'boundary',
+            'collector_number' => '8388607',
+        ]);
+        $normal = ScryfallCardRecordMapper::map([
+            'id' => 'normal',
+            'collector_number' => '123',
+        ]);
+
+        $this->assertSame(8388607, $dated['number_int']);
+        $this->assertSame('20240802', $dated['collector_number']);
+        $this->assertSame(8388607, $boundary['number_int']);
+        $this->assertSame(123, $normal['number_int']);
+    }
+
     /**
      * @return array<string, mixed>
      */

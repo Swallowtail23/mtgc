@@ -1,8 +1,8 @@
 <?php
 
 /*
-Version:     1.1
-Date:        11/07/26
+Version:     1.2
+Date:        16/12/26
 Name:        ScryfallBulkSourceTracker.php
 Purpose:     Track successful Scryfall bulk-source imports.
 Notes:       -
@@ -59,6 +59,13 @@ class ScryfallBulkSourceTracker
         string $status,
         bool $completed
     ): void {
+        if (!is_readable($localPath)) :
+            // The import quarantined or removed the local file (e.g. bad JSON quarantine
+            // in ScryfallCardImportRunner). Source tracking must not fatal the whole
+            // nightly pipeline; log and skip the state write instead.
+            error_log("[WARNING] scryfall_bulk_sources: Local source '$localPath' unreadable; skipping $status tracking");
+            return;
+        endif;
         $snapshot = $this->snapshot($localPath);
         $completedFlag = $completed ? 1 : 0;
         $result = $this->db->execute_query(

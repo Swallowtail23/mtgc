@@ -49,4 +49,18 @@ class ScryfallBulkSourceTrackerTest extends TestCase
         $this->assertSame(hash_file('sha256', $path), $db->parameters[2][5]);
         unlink($path);
     }
+
+    public function testMarkMethodsSkipGracefullyWhenLocalSourceIsMissing(): void
+    {
+        $missing = sys_get_temp_dir() . '/scryfall-source-missing-' . uniqid() . '.jsonl.gz';
+        $db = new ScryfallBulkSourceTrackerDbStub();
+        $tracker = new ScryfallBulkSourceTracker($db);
+
+        // Must not throw when the import quarantined or removed the local file.
+        $tracker->markStarted('default_cards', 'https://example.test/source', $missing);
+        $tracker->markCompleted('default_cards', 'https://example.test/source', $missing);
+        $tracker->markFailed('default_cards', 'https://example.test/source', $missing);
+
+        $this->assertSame([], $db->parameters, 'No source state should be written for a missing file');
+    }
 }
