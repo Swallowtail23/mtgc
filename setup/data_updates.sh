@@ -3,6 +3,11 @@ set -euo pipefail
 
 mode="${1:-nightly}"
 confirm="${2:-}"
+exec 3>&2
+if [[ -n "${MTG_DATA_UPDATE_LOG:-}" ]]; then
+    exec >> "${MTG_DATA_UPDATE_LOG}" 2>&1
+fi
+
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 app_root_source="${MTG_APP_ROOT:-${APACHE_DOCUMENT_ROOT:-${script_dir}/..}}"
 
@@ -41,19 +46,37 @@ run_step() {
     fi
 }
 
+run_scryfall_updates() {
+    run_bulk_php scryfall_sets.php || return $?
+    if [[ "${mode}" == "weekly" ]]; then
+        run_bulk_php scryfall_bulk.php all || return $?
+    fi
+    run_bulk_php scryfall_bulk.php default &&
+        run_bulk_php scryfall_rulings.php &&
+        run_bulk_php scryfall_bulk.php tags &&
+        run_bulk_php scryfall_migrations.php &&
+        run_bulk_php scryfall_manifest.php
+}
+
 failed_steps=()
 
-# Pipeline watchdog: when the script exits non-zero (a hard failure under
-# set -e, or a signal), emit a loud summary on stdout/stderr. Cron's MAILTO
-# setting then mails it, so a broken nightly cannot fail silently.
+# Write failures to the job log and to cron's original stderr when logging is enabled.
+report_alert() {
+    local alert="[$(date -Is)] ALERT: $*"
+    echo "${alert}" >&2
+    if [[ -n "${MTG_DATA_UPDATE_LOG:-}" ]]; then
+        echo "${alert}" >&3
+    fi
+}
+
 on_exit() {
     local status=$?
     if [[ ${status} -ne 0 ]]; then
-        echo "[$(date -Is)] ALERT: data_updates.sh (${mode:-unknown}) FAILED with exit status ${status}" >&2
-        echo "[$(date -Is)] ALERT: check ${LOG_ROOT:-/var/log/mtg}/cron_data_nightly.log and mtgapp.log" >&2
+        report_alert "data_updates.sh (${mode}) FAILED with exit status ${status}"
+        report_alert "check ${MTG_DATA_UPDATE_LOG:-${LOG_ROOT:-/var/log/mtg}/cron_data_${mode}.log} and mtgapp.log"
     fi
     if [[ ${#failed_steps[@]} -gt 0 ]]; then
-        echo "[$(date -Is)] ALERT: data_updates.sh (${mode:-unknown}) completed with failed steps: ${failed_steps[*]}" >&2
+        report_alert "data_updates.sh (${mode}) failed steps: ${failed_steps[*]}"
     fi
 }
 trap on_exit EXIT
@@ -84,27 +107,20 @@ case "${mode}" in
         run_bulk_php scryfall_manifest.php
         run_bulk_php scryfall_sync_state.php data-backfill
         ;;
-    nightly)
-        run_bulk_php scryfall_sets.php
-        run_bulk_php scryfall_bulk.php default
-        run_bulk_php scryfall_rulings.php
-        run_bulk_php scryfall_bulk.php tags
-        run_bulk_php scryfall_migrations.php
-        run_bulk_php scryfall_manifest.php
+    nightly|weekly)
+        import_status=0
+        run_scryfall_updates || import_status=$?
+        if [[ "${mode}" == "weekly" ]]; then
+            run_step weekly_exports.php
+        fi
         run_step collection_snapshots.php
         run_step cleanup_tokens.php
-        ;;
-    weekly)
-        run_bulk_php scryfall_sets.php
-        run_bulk_php scryfall_bulk.php all
-        run_bulk_php scryfall_bulk.php default
-        run_bulk_php scryfall_rulings.php
-        run_bulk_php scryfall_bulk.php tags
-        run_bulk_php scryfall_migrations.php
-        run_bulk_php scryfall_manifest.php
-        run_step weekly_exports.php
-        run_step collection_snapshots.php
-        run_step cleanup_tokens.php
+        if [[ ${import_status} -ne 0 ]]; then
+            exit "${import_status}"
+        fi
+        if [[ ${#failed_steps[@]} -gt 0 ]]; then
+            exit 1
+        fi
         ;;
     *)
         echo "Usage: $0 {new|refresh --confirm|nightly|weekly}" >&2

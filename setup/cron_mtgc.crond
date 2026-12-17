@@ -8,5 +8,5 @@ MTG_APP_ROOT=/var/www/mtgnew
 LOG_ROOT=/var/log/mtg
 
 5 0 * * * root /usr/sbin/logrotate /etc/logrotate.d/mtgc
-0 1 * * 0 root "$SCRIPT_ROOT"/data_updates.sh weekly >> "$LOG_ROOT"/cron_data_weekly.log 2>&1
-0 4 * * 1-6 root "$SCRIPT_ROOT"/data_updates.sh nightly >> "$LOG_ROOT"/cron_data_nightly.log 2>&1
+0 1 * * 0 root MTG_DATA_UPDATE_LOG="$LOG_ROOT"/cron_data_weekly.log "$SCRIPT_ROOT"/data_updates.sh weekly
+0 4 * * 1-6 root MTG_DATA_UPDATE_LOG="$LOG_ROOT"/cron_data_nightly.log "$SCRIPT_ROOT"/data_updates.sh nightly

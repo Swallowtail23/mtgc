@@ -141,8 +141,9 @@ existing database must be migrated before deploying code that uses these workflo
 Bulk workflows log through `Message`. Card and tag modes send summaries through `ScryfallBulkCommand` when email is
 enabled. Rulings, sets, and manifest send their own completion emails. Email-disabled runs log that no alert was sent.
 
-CLI output is a short operator-facing completion or skip summary. Treat log messages and email summaries as
-operational status, not as a substitute for checking exit status: `data_updates.sh` stops on a non-zero command.
+The scheduled wrapper stops the Scryfall sequence on its first failure, runs the independent jobs, and exits nonzero
+if any step failed. The cron entries set `MTG_DATA_UPDATE_LOG` to capture detailed output while leaving failure
+summaries visible to cron's `MAILTO`. Cron mail delivery requires a working local mail transport.
 
 ## Non-Scryfall Scheduled Work
 

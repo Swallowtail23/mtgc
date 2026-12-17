@@ -11,7 +11,8 @@ All notable changes to this project will be documented in this file.
 -
 
 ### Fixed
--
+- Daily collection snapshots and other scheduled jobs now run even if the Scryfall update fails.
+- Scheduled data updates retain detailed logs and send failure summaries to cron's configured mail recipient.
 
 ### Security
 -
